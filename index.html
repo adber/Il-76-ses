@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>Ил-76ТД-90ВД (ПС-90А) — Щиток управления электроснабжением v2.19</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0d1318;
+    color: #e6eef2;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "DejaVu Sans", sans-serif;
+    touch-action: auto;
+  }
+  .app {
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    background: linear-gradient(180deg, #1e2b35 0%, #152028 100%);
+    border: 1px solid #304553;
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+  .tb-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .tb-label {
+    font-size: 11px;
+    color: #93aab8;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-right: 2px;
+  }
+  .btn {
+    background: #273946;
+    color: #e6eef2;
+    border: 1px solid #3f5a6b;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .btn:hover { background: #314858; }
+  .btn.active { background: #1d6b45; border-color: #2fd474; color: #fff; }
+  .btn.warn.active { background: #8f3a12; border-color: #f59e0b; color: #fff; }
+  .telemetry {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+    background: #141e26;
+    border: 1px solid #293b47;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .tel-item {
+    display: flex;
+    flex-direction: column;
+    background: #1b2832;
+    border-radius: 6px;
+    padding: 5px 8px;
+  }
+  .tel-k { font-size: 10px; color: #8ea5b3; }
+  .tel-v { font-size: 13px; font-weight: 700; color: #7be3a6; font-variant-numeric: tabular-nums; }
+  .tel-v.off { color: #7e8d96; }
+  .tel-v.warn { color: #f7b731; }
+  .panel-wrap {
+    width: 100%;
+    background: #080d11;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1px solid #364e5d;
+  }
+  svg#panel {
+    display: block;
+    width: 100%;
+    height: auto;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: auto;
+  }
+  .hit {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .hint {
+    font-size: 11px;
+    color: #9bb1bf;
+    text-align: center;
+    line-height: 1.45;
+    padding-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="toolbar">
+    <div class="tb-group">
+      <span class="tb-label" style="color:#ffd84d;font-weight:700">v2.19</span><span class="tb-label">Режим:</span>
+      <button type="button" class="btn" id="btnCold">Cold &amp; Dark</button>
+      <button type="button" class="btn" id="btnRap">РАП (Земля)</button>
+      <button type="button" class="btn" id="btnApu">ВСУ 100%</button>
+      <button type="button" class="btn active" id="btnRun">Двигуни (N2&gt;54%)</button>
+    </div>
+    <div class="tb-group">
+      <span class="tb-label">Відмови:</span>
+      <button type="button" class="btn warn" id="btnFailGen1">ГП-1</button>
+      <button type="button" class="btn warn" id="btnFailVu1">ВУ-1</button>
+      <button type="button" class="btn warn" id="btnFail36L">36В Л</button>
+      <button type="button" class="btn warn" id="btnFail36R">36В П</button>
+    </div>
+  </div>
+
+  <div class="telemetry">
+    <div class="tel-item"><span class="tel-k">ШИНА =27В Л / П</span><span class="tel-v" id="tDc">28.5 / 28.5 В</span></div>
+    <div class="tel-item"><span class="tel-k">ШИНА ~115В Л / П</span><span class="tel-v" id="tAc">115 / 115 В</span></div>
+    <div class="tel-item"><span class="tel-k">ШИНА ~36В Л / П</span><span class="tel-v" id="t36">36 / 36 В</span></div>
+    <div class="tel-item"><span class="tel-k">ВОЛЬТМЕТР 27В</span><span class="tel-v" id="tVolt">0.0 В (ОТКЛ.)</span></div>
+    <div class="tel-item"><span class="tel-k">РЕОСТАТ ВСУ / ПО-750А</span><span class="tel-v" id="tAux">50% (28.5 В) / ВИМК</span></div>
+  </div>
+
+  <div class="panel-wrap">
+    <svg id="panel" viewBox="0 0 960 780" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Щиток управления электроснабжением Ил-76ТД-90ВД"></svg>
+  </div>
+
+  <div class="hint">
+    <b>Ковпачки:</b> клік по закритому ковпачку відкриває його, клік по відкинутій кришці (або ПКМ) — закриває назад.
+    <b>Галетник 27В:</b> клікай по мітках АКК1..АКК4 або ліво/право на ручці.
+    <b>Реостат МЕНЬШЕ / БОЛЬШЕ:</b> клік ліворуч (−) / праворуч (+), колесо миші або перетягування.
+    <b>ПРОВЕРКА ЛАМП:</b> натисни й утримуй.
+  </div>
+</div>
+
+<script>
+(function() {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("panel");
+
+  const VOLT27_LABELS = ["АКК1", "Ш61А", "АКК2", "ОТКЛ.", "АКК3", "Ш62А", "АКК4"];
+  const VOLT27_ANGLES = [180, 150, 120, 90, 60, 30, 0];
+
+  const S = {
+    apuRun: false,
+    engRun: [true, true, true, true],
+    rapAvail: true,
+
+    akb: [1, 1, 1, 1],
+    akbGuard: [1, 1, 1, 1],
+    oakb: [0, 0],
+    oakbGuard: [0, 0],
+    psoL: 0,
+    psoLGuard: 0,
+    psoR: 0,
+    psoRGuard: 0,
+
+    vu: [1, 1, 1, 1],
+    vuGuard: [0, 0, 0, 0],
+    vsu27: 0,
+    rap27: 1,
+    rap27Guard: 0,
+    dcTieSw: 0,
+    dcTieGuard: 0,
+
+    gen: [1, 1, 1, 1],
+    vsuAc: 0,
+    rapAc: 0,
+    acTieSw: 0,
+    acTieGuard: 0,
+    rascepSw: [0, 0, 0, 0],
+    rascepGuard: [0, 0, 0, 0],
+
+    voltSel: 1,
+    rheo: 0.5,
+    heat: [0, 0],
+    pt125: 1,
+    pt125Guard: 1,
+    agbVk: 0,
+
+    failGen: [0, 0, 0, 0],
+    failVu: [0, 0, 0, 0],
+    fail36L: 0,
+    fail36R: 0,
+    bppLOnR: false,
+    bppROnL: false,
+
+    lampTest: false,
+    restL: false,
+    restR: false
+  };
+
+  let dragRheo = null;
+  const updaters = [];
+
+  function rheoVoltage() {
+    if (S.rheo <= 0.5) return 24.0 + (S.rheo / 0.5) * 4.5;
+    return 28.5 + ((S.rheo - 0.5) / 0.5) * 1.5;
+  }
+
+  function compute() {
+    const genAlive = [0,1,2,3].map(i => S.engRun[i] && !S.failGen[i] && !S.rascepSw[i]);
+    const genOn = [0,1,2,3].map(i => genAlive[i] && S.gen[i] === 1);
+    const vsuAcOn = S.apuRun && S.vsuAc === 1;
+    const rapAcOn = S.rapAvail && S.rapAc === 1;
+
+    const autoAcTie = (rapAcOn && !genOn[0] && !genOn[1]) || (vsuAcOn && !genOn[2] && !genOn[3]);
+    const acTiePhys = (S.acTieSw === 1) || autoAcTie;
+
+    let acL = (genOn[0] || genOn[1] || vsuAcOn) ? 115 : 0;
+    let acR = (genOn[2] || genOn[3] || rapAcOn) ? 115 : 0;
+    if (acTiePhys) {
+      const m = Math.max(acL, acR);
+      acL = m; acR = m;
+    }
+
+    const vuOk = [
+      S.vu[0] === 1 && acL > 20 && !S.failVu[0],
+      S.vu[1] === 1 && acL > 20 && !S.failVu[1],
+      S.vu[2] === 1 && acR > 20 && !S.failVu[2],
+      S.vu[3] === 1 && acR > 20 && !S.failVu[3]
+    ];
+    const vsuDcOn = S.apuRun && S.vsu27 === 1;
+    const rapDcOn = S.rapAvail && S.rap27 < -0.5;
+    const dcTiePhys = (S.dcTieSw === 1) || vsuDcOn || rapDcOn;
+    const vsuV = rheoVoltage();
+
+    const batL = (S.rap27 > 0.5) || (S.oakb[0] === 1);
+    const batR = (S.rap27 > 0.5) || (S.oakb[1] === 1);
+
+    let dcL = 0;
+    if (vsuDcOn && !vuOk[0] && !vuOk[1] && !rapDcOn) dcL = vsuV;
+    else if (vuOk[0] || vuOk[1] || vsuDcOn || rapDcOn) dcL = vsuDcOn ? Math.max(28.5, vsuV) : 28.5;
+    else if ((S.akb[0] || S.akb[1]) && batL) dcL = 25.5;
+
+    let dcR = 0;
+    if (vuOk[2] || vuOk[3] || rapDcOn) dcR = 28.5;
+    else if ((S.akb[2] || S.akb[3]) && batR) dcR = 25.5;
+
+    if (dcTiePhys) {
+      const m = Math.max(dcL, dcR);
+      dcL = m; dcR = m;
+    }
+    const emergDc = Math.max(dcL, dcR);
+    const dcPwr = emergDc > 15;
+
+    let chgL = vuOk[0] || vuOk[1] || vsuDcOn || rapDcOn;
+    let chgR = vuOk[2] || vuOk[3] || rapDcOn;
+    if (dcTiePhys && (chgL || chgR)) { chgL = true; chgR = true; }
+
+    const lNorm36 = (acL > 100 && !S.fail36L);
+    const rNorm36 = (acR > 100 && !S.fail36R);
+    if (!lNorm36 && !rNorm36) {
+      S.bppLOnR = false; S.bppROnL = false;
+    } else {
+      if (!lNorm36 && rNorm36) S.bppLOnR = true;
+      if (!rNorm36 && lNorm36) S.bppROnL = true;
+    }
+    let u36L = lNorm36 ? 36 : 0;
+    let u36R = rNorm36 ? 36 : 0;
+    let fromL = false, fromR = false;
+    if (S.bppLOnR && rNorm36) { u36L = 36; fromR = true; }
+    if (S.bppROnL && lNorm36) { u36R = 36; fromL = true; }
+
+    const po750On = (S.psoL === 1) && dcPwr;
+    const pt125On = (S.pt125 === 1) && dcPwr;
+
+    const akbBase = [25.6, 25.9, 25.4, 26.1];
+    const akbVolt = (i, chg, bSide, busV) => {
+      // На Іл-76 вольтметр у положеннях АКК1..АКК4 міряє ЕРС/напругу безпосередньо на клемах АКБ
+      if (S.akb[i] && bSide && chg) return Math.max(akbBase[i], Math.min(busV, 28.1 - i * 0.1));
+      if (S.akb[i] && bSide) return akbBase[i] - 0.3;
+      return akbBase[i];
+    };
+    let volt = 0;
+    if (S.voltSel === 0) volt = akbVolt(0, chgL, batL, dcL);
+    else if (S.voltSel === 1) volt = dcL;
+    else if (S.voltSel === 2) volt = akbVolt(1, chgL, batL, dcL);
+    else if (S.voltSel === 3) volt = 0;
+    else if (S.voltSel === 4) volt = akbVolt(2, chgR, batR, dcR);
+    else if (S.voltSel === 5) volt = dcR;
+    else if (S.voltSel === 6) volt = akbVolt(3, chgR, batR, dcR);
+
+    const testLit = S.lampTest && dcPwr;
+    return {
+      genAlive, genOn, vsuAcOn, rapAcOn, acL, acR, acTiePhys, vuOk, vsuDcOn, rapDcOn, dcTiePhys,
+      dcL, dcR, emergDc, dcPwr, u36L, u36R, fromL, fromR, po750On, pt125On, volt, vsuV, testLit
+    };
+  }
+
+  function el(tag, attrs, parent) {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(n);
+    return n;
+  }
+
+  function txt(x, y, str, sz, col, anchor, parent) {
+    const t = el("text", {
+      x, y, "font-size": sz, fill: col || "#eef5f8",
+      "text-anchor": anchor || "middle", "font-weight": "700",
+      "font-family": "DejaVu Sans, Arial, sans-serif",
+      "letter-spacing": "0.2px"
+    }, parent);
+    t.textContent = str;
+    return t;
+  }
+
+  function svgPoint(e) {
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (960 / rect.width),
+      y: (e.clientY - rect.top) * (780 / rect.height)
+    };
+  }
+
+  // Zero-filter pure-gradient photorealistic defs (60 FPS on mobile pinch-zoom!)
+  function buildDefs() {
+    const defs = el("defs", {});
+
+    const pGrad = el("linearGradient", { id: "panelPaint", x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#608396" }, pGrad);
+    el("stop", { offset: "45%", "stop-color": "#4c6e80" }, pGrad);
+    el("stop", { offset: "100%", "stop-color": "#3b5969" }, pGrad);
+
+    // Subtle radial ambient light sheen (GPU-native, zero CPU cost)
+    const pSheen = el("radialGradient", { id: "panelSheen", cx: "35%", cy: "22%", r: "78%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#a8d2e6", "stop-opacity": "0.14" }, pSheen);
+    el("stop", { offset: "65%", "stop-color": "#000000", "stop-opacity": "0" }, pSheen);
+    el("stop", { offset: "100%", "stop-color": "#061117", "stop-opacity": "0.28" }, pSheen);
+
+    const gChrome = el("linearGradient", { id: "chrome", x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#f4f8fa" }, gChrome);
+    el("stop", { offset: "38%", "stop-color": "#b2bec6" }, gChrome);
+    el("stop", { offset: "72%", "stop-color": "#647078" }, gChrome);
+    el("stop", { offset: "100%", "stop-color": "#dce4e9" }, gChrome);
+
+    const gLever = el("linearGradient", { id: "leverGrad", x1: "0%", y1: "0%", x2: "100%", y2: "0%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#667178" }, gLever);
+    el("stop", { offset: "32%", "stop-color": "#ffffff" }, gLever);
+    el("stop", { offset: "68%", "stop-color": "#adb8bf" }, gLever);
+    el("stop", { offset: "100%", "stop-color": "#3d464c" }, gLever);
+
+    const gBak = el("radialGradient", { id: "bakelite", cx: "35%", cy: "30%", r: "70%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#c97e42" }, gBak);
+    el("stop", { offset: "48%", "stop-color": "#80431c" }, gBak);
+    el("stop", { offset: "100%", "stop-color": "#381a08" }, gBak);
+
+    const gBakRidg = el("linearGradient", { id: "bakRidge", x1: "0%", y1: "0%", x2: "100%", y2: "100%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#d88e50" }, gBakRidg);
+    el("stop", { offset: "50%", "stop-color": "#945022" }, gBakRidg);
+    el("stop", { offset: "100%", "stop-color": "#45210a" }, gBakRidg);
+
+    const gRedG = el("linearGradient", { id: "redGuard", x1: "0%", y1: "0%", x2: "100%", y2: "0%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#7b0d0d" }, gRedG);
+    el("stop", { offset: "26%", "stop-color": "#d62929" }, gRedG);
+    el("stop", { offset: "52%", "stop-color": "#a81414" }, gRedG);
+    el("stop", { offset: "86%", "stop-color": "#c92020" }, gRedG);
+    el("stop", { offset: "100%", "stop-color": "#590909" }, gRedG);
+
+    const gBlkG = el("linearGradient", { id: "blkGuard", x1: "0%", y1: "0%", x2: "100%", y2: "0%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#14171a" }, gBlkG);
+    el("stop", { offset: "28%", "stop-color": "#363c42" }, gBlkG);
+    el("stop", { offset: "58%", "stop-color": "#1d2126" }, gBlkG);
+    el("stop", { offset: "100%", "stop-color": "#0d0f12" }, gBlkG);
+
+    const gGlass = el("linearGradient", { id: "glassGlare", x1: "0%", y1: "0%", x2: "80%", y2: "100%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#ffffff", "stop-opacity": "0.28" }, gGlass);
+    el("stop", { offset: "45%", "stop-color": "#ffffff", "stop-opacity": "0.04" }, gGlass);
+    el("stop", { offset: "100%", "stop-color": "#ffffff", "stop-opacity": "0" }, gGlass);
+
+    const gBezel = el("radialGradient", { id: "darkBezel", cx: "32%", cy: "28%", r: "75%" }, defs);
+    el("stop", { offset: "0%", "stop-color": "#556068" }, gBezel);
+    el("stop", { offset: "45%", "stop-color": "#23282d" }, gBezel);
+    el("stop", { offset: "100%", "stop-color": "#0b0d0f" }, gBezel);
+
+    // Bright radial-gradient lamp halos (instant GPU, zero blur filter overhead!)
+    const makeHalo = (id, c0, c1) => {
+      const rg = el("radialGradient", { id, cx: "50%", cy: "50%", r: "50%" }, defs);
+      el("stop", { offset: "0%", "stop-color": c0, "stop-opacity": "0.95" }, rg);
+      el("stop", { offset: "55%", "stop-color": c1, "stop-opacity": "0.52" }, rg);
+      el("stop", { offset: "100%", "stop-color": c1, "stop-opacity": "0" }, rg);
+    };
+    makeHalo("haloGreen", "#9effb6", "#22f555");
+    makeHalo("haloAmber", "#ffeb99", "#ff9d00");
+
+    const makeLitGrad = (id, cInner, cOuter) => {
+      const rg = el("radialGradient", { id, cx: "50%", cy: "45%", r: "65%" }, defs);
+      el("stop", { offset: "0%", "stop-color": cInner }, rg);
+      el("stop", { offset: "100%", "stop-color": cOuter }, rg);
+    };
+    makeLitGrad("litAmber", "#fff2a6", "#ff9d00");
+    makeLitGrad("litGreen", "#ccffd9", "#1cf24e");
+    makeLitGrad("litYellow", "#ffffbd", "#ffde00");
+    makeLitGrad("litRed", "#ffb3ab", "#ff261b");
+
+    el("path", { id: "arcLess", d: "M 822 384 A 37 37 0 0 1 854 335" }, defs);
+    el("path", { id: "arcMore", d: "M 862 335 A 37 37 0 0 1 894 384" }, defs);
+  }
+
+  function drawScrew(x, y, r) {
+    el("circle", { cx: x + 1, cy: y + 1.5, r: r + 0.8, fill: "#04080b", "fill-opacity": 0.45 });
+    el("circle", { cx: x, cy: y, r: r + 0.6, fill: "#1b2126" });
+    el("circle", { cx: x, cy: y, r, fill: "url(#chrome)" });
+    el("line", { x1: x - r*0.62, y1: y - r*0.26, x2: x + r*0.62, y2: y + r*0.26, stroke: "#2b3238", "stroke-width": 1.3, "stroke-linecap": "round" });
+    el("line", { x1: x + r*0.26, y1: y - r*0.62, x2: x - r*0.26, y2: y + r*0.62, stroke: "#2b3238", "stroke-width": 1.3, "stroke-linecap": "round" });
+  }
+
+  // Retained annunciator (created once, updated in-place!)
+  function createAnnunciator(x, y, w, h, l1, l2, colorKind, isLitFn) {
+    const gradId = colorKind === "green" ? "url(#litGreen)" : (colorKind === "red" ? "url(#litRed)" : (colorKind === "yellow" ? "url(#litYellow)" : "url(#litAmber)"));
+    const auraCol = colorKind === "green" ? "#35ff66" : (colorKind === "red" ? "#ff3b30" : (colorKind === "yellow" ? "#ffee33" : "#ffae1a"));
+
+    el("rect", { x: x - w/2 - 2.5, y: y - h/2 - 1.5, width: w + 8, height: h + 8, rx: 4, fill: "#030608", "fill-opacity": 0.45 });
+    const aura = el("rect", { x: x - w/2 - 6, y: y - h/2 - 6, width: w + 12, height: h + 12, rx: 6, fill: auraCol, "fill-opacity": 0 });
+    el("rect", { x: x - w/2 - 4, y: y - h/2 - 4, width: w + 8, height: h + 8, rx: 3.5, fill: "#1c2126", stroke: "#5c6a73", "stroke-width": 1.1 });
+    el("rect", { x: x - w/2 - 1.5, y: y - h/2 - 1.5, width: w + 3, height: h + 3, rx: 2, fill: "#0a0c0e" });
+    const face = el("rect", { x: x - w/2, y: y - h/2, width: w, height: h, rx: 1.8, fill: "#384046" });
+    const refl = el("rect", { x: x - w/2 + 1, y: y - h/2 + 1, width: w - 2, height: h * 0.42, rx: 1, fill: "#ffffff", "fill-opacity": 0.11 });
+
+    const t1 = l2 ? txt(x, y - 2, l1, 9.5, "#1d2226") : txt(x, y + 3.5, l1, 9.2, "#1d2226");
+    const t2 = l2 ? txt(x, y + 9, l2, 9.5, "#1d2226") : null;
+
+    updaters.push((M) => {
+      const lit = !!isLitFn(M);
+      aura.setAttribute("fill-opacity", lit ? "0.35" : "0");
+      face.setAttribute("fill", lit ? gradId : "#384046");
+      refl.setAttribute("fill-opacity", lit ? "0.28" : "0.11");
+      const tc = lit ? "#070a0c" : "#1d2226";
+      t1.setAttribute("fill", tc);
+      if (t2) t2.setAttribute("fill", tc);
+    });
+  }
+
+  // Retained round lamp with GPU-native halo + bright filament symbol ("-", "|", "~")
+  function createRoundLamp(x, y, r, sym, colOn, colDim, isLitFn) {
+    const isGreen = (colOn === "#2bf55a");
+    const haloId = isGreen ? "url(#haloGreen)" : "url(#haloAmber)";
+    const coreCol = isGreen ? "#e0ffe8" : "#fff7cc";
+
+    el("circle", { cx: x + 2, cy: y + 3, r: r + 5, fill: "#030608", "fill-opacity": 0.45 });
+    const halo = el("circle", { cx: x, cy: y, r: r + 11, fill: haloId, opacity: "0" });
+    el("circle", { cx: x, cy: y, r: r + 4.5, fill: "url(#darkBezel)", stroke: "#58656e", "stroke-width": 0.9 });
+    el("circle", { cx: x, cy: y, r: r + 1.2, fill: "#0a0d0f" });
+    const lens = el("circle", { cx: x, cy: y, r: r - 0.5, fill: "#181e23" });
+    const innerGlow = el("circle", { cx: x, cy: y, r: r - 0.5, fill: haloId, opacity: "0" });
+
+    const makeSym = (stroke, w) => {
+      if (sym === "-") return el("line", { x1: x - r*0.56, y1: y, x2: x + r*0.56, y2: y, stroke, "stroke-width": w, "stroke-linecap": "round" });
+      if (sym === "|") return el("line", { x1: x, y1: y - r*0.56, x2: x, y2: y + r*0.56, stroke, "stroke-width": w, "stroke-linecap": "round" });
+      const p = `M ${x - r*0.56} ${y+2.5} Q ${x - r*0.2} ${y-8} ${x} ${y} T ${x + r*0.56} ${y-2.5}`;
+      return el("path", { d: p, fill: "none", stroke, "stroke-width": w, "stroke-linecap": "round" });
+    };
+    const symOuter = makeSym(colDim, 4.0);
+    const symCore  = makeSym(coreCol, 2.4);
+    symCore.setAttribute("opacity", "0");
+
+    const glare = el("ellipse", {
+      cx: x - r*0.26, cy: y - r*0.34, rx: r*0.36, ry: r*0.2,
+      transform: `rotate(-28 ${x - r*0.26} ${y - r*0.34})`,
+      fill: "#ffffff", "fill-opacity": 0.14
+    });
+
+    updaters.push((M) => {
+      const lit = !!isLitFn(M);
+      halo.setAttribute("opacity", lit ? "0.75" : "0");
+      innerGlow.setAttribute("opacity", lit ? "0.95" : "0");
+      lens.setAttribute("fill", lit ? (isGreen ? "#134d24" : "#5e3c06") : "#181e23");
+      symOuter.setAttribute("stroke", lit ? colOn : colDim);
+      symOuter.setAttribute("stroke-width", lit ? "5.6" : "3.8");
+      symCore.setAttribute("opacity", lit ? "1" : "0");
+      glare.setAttribute("fill-opacity", lit ? "0.34" : "0.14");
+    });
+  }
+
+  // Retained toggle switch + separate open/closed safety guard (instant updates!)
+  function createToggle(x, y, is3pos, guardMode, getStateFn, getClosedFn, onToggleSwitch, onToggleGuard) {
+    if (guardMode === "sides") {
+      el("rect", { x: x - 22.5, y: y - 22, width: 9, height: 48, rx: 2.5, fill: "#030608", "fill-opacity": 0.38 });
+      el("rect", { x: x - 24, y: y - 24, width: 9, height: 48, rx: 2.5, fill: "#4b7182", stroke: "#233740", "stroke-width": 1.2 });
+      el("rect", { x: x - 22, y: y - 22, width: 3, height: 44, rx: 1, fill: "#79a3b5", "fill-opacity": 0.65 });
+      el("rect", { x: x + 16.5, y: y - 22, width: 9, height: 48, rx: 2.5, fill: "#030608", "fill-opacity": 0.38 });
+      el("rect", { x: x + 15, y: y - 24, width: 9, height: 48, rx: 2.5, fill: "#4b7182", stroke: "#233740", "stroke-width": 1.2 });
+      el("rect", { x: x + 17, y: y - 22, width: 3, height: 44, rx: 1, fill: "#79a3b5", "fill-opacity": 0.65 });
+    }
+
+    const swG = el("g", { class: "hit" });
+    el("circle", { cx: x + 1.5, cy: y + 2.5, r: 14.5, fill: "#030608", "fill-opacity": 0.45 }, swG);
+    const hexPts = [];
+    for (let k = 0; k < 6; k++) {
+      const a = (k * 60 + 30) * Math.PI / 180;
+      hexPts.push(`${(x + Math.cos(a)*14).toFixed(1)},${(y + Math.sin(a)*14).toFixed(1)}`);
+    }
+    el("polygon", { points: hexPts.join(" "), fill: "url(#chrome)", stroke: "#2e363c", "stroke-width": 1.1 }, swG);
+    el("circle", { cx: x, cy: y, r: 9.5, fill: "#384148", stroke: "#9ba7b0", "stroke-width": 0.8 }, swG);
+    el("circle", { cx: x, cy: y, r: 6.2, fill: "#111417" }, swG);
+
+    const lvShad = el("line", { x1: x + 2.2, y1: y + 2.2, x2: x + 3, y2: y + 24, stroke: "#020508", "stroke-opacity": 0.55, "stroke-width": 9.2, "stroke-linecap": "round" }, swG);
+    const lvRim  = el("line", { x1: x, y1: y, x2: x, y2: y + 21, stroke: "#181e24", "stroke-width": 8.6, "stroke-linecap": "round" }, swG);
+    const lvShaft = el("line", { x1: x, y1: y, x2: x, y2: y + 21, stroke: "url(#leverGrad)", "stroke-width": 6.4, "stroke-linecap": "round" }, swG);
+    const lvHi   = el("line", { x1: x - 1.2, y1: y, x2: x - 1.2, y2: y + 21, stroke: "#ffffff", "stroke-opacity": 0.78, "stroke-width": 1.8, "stroke-linecap": "round" }, swG);
+    const lvTip  = el("circle", { cx: x, cy: y + 21, r: 6.4, fill: "url(#chrome)", stroke: "#1d242a", "stroke-width": 1.3 }, swG);
+    const lvSpec = el("circle", { cx: x - 1.6, cy: y + 19.4, r: 2.4, fill: "#ffffff", "fill-opacity": 0.90 }, swG);
+    el("rect", { x: x - 20, y: y - 23, width: 40, height: 46, fill: "transparent" }, swG);
+
+    swG.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (guardMode && guardMode !== "sides" && getClosedFn && getClosedFn() && onToggleGuard) {
+        onToggleGuard();
+      } else {
+        onToggleSwitch(e);
+      }
+      updateUI();
+    });
+    if (onToggleGuard) {
+      swG.addEventListener("contextmenu", (e) => { e.preventDefault(); onToggleGuard(); updateUI(); });
+    }
+
+    let gClosed = null, gOpen = null, gSlotTip = null, gSlotSpec = null;
+    if (guardMode === "black_slot") {
+      gClosed = el("g", { class: "hit" });
+      el("rect", { x: x - 14, y: y - 22, width: 32, height: 56, rx: 4, fill: "#030608", "fill-opacity": 0.48 }, gClosed);
+      el("path", {
+        d: `M ${x-16} ${y-26} H ${x+16} V ${y+30} H ${x-16} Z M ${x-7} ${y-19} V ${y+7} H ${x+7} V ${y-19} Z`,
+        "fill-rule": "evenodd", fill: "url(#blkGuard)", stroke: "#566069", "stroke-width": 1.3
+      }, gClosed);
+      el("rect", { x: x - 14, y: y + 25, width: 28, height: 5, rx: 1.5, fill: "url(#chrome)", stroke: "#2b3238", "stroke-width": 0.8 }, gClosed);
+      gSlotTip = el("circle", { cx: x, cy: y, r: 5.5, fill: "url(#chrome)", stroke: "#485259", "stroke-width": 0.7 }, gClosed);
+      gSlotSpec = el("circle", { cx: x - 1.4, cy: y - 1.4, r: 2.0, fill: "#ffffff", "fill-opacity": 0.85 }, gClosed);
+      el("title", {}, gClosed).textContent = "Верх (виріз): ВКЛ/ОТКЛ; низ або ПКМ: відкрити ковпачок для КОНТР.";
+
+      gOpen = el("g", { class: "hit" });
+      el("rect", { x: x - 14, y: y + 22, width: 32, height: 22, rx: 2.5, fill: "#030608", "fill-opacity": 0.45 }, gOpen);
+      el("rect", { x: x - 16, y: y + 20, width: 32, height: 22, rx: 2.5, fill: "url(#blkGuard)", stroke: "#566069", "stroke-width": 1.3 }, gOpen);
+      el("rect", { x: x - 14, y: y + 18, width: 28, height: 5, rx: 1.5, fill: "url(#chrome)", stroke: "#2b3238", "stroke-width": 0.8 }, gOpen);
+      el("rect", { x: x - 20, y: y + 18, width: 40, height: 28, fill: "transparent" }, gOpen);
+      el("title", {}, gOpen).textContent = "Клік — закрити ковпачок";
+
+      gClosed.addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const pt = svgPoint(e);
+        if (pt.y < y + 6) onToggleSwitch(e);
+        else if (onToggleGuard) onToggleGuard();
+        updateUI();
+      });
+      gClosed.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); if (onToggleGuard) onToggleGuard(); updateUI(); });
+      gOpen.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); if (onToggleGuard) onToggleGuard(); updateUI(); });
+      gOpen.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); if (onToggleGuard) onToggleGuard(); updateUI(); });
+    } else if (guardMode === "black_top" || guardMode === "red_top" || guardMode === "black_bot" || guardMode === "red_bot") {
+      const isRed = guardMode.startsWith("red");
+      const isTop = guardMode.endsWith("top");
+      const fill = isRed ? "url(#redGuard)" : "url(#blkGuard)";
+      const strk = isRed ? "#f04d4d" : "#566069";
+
+      gClosed = el("g", { class: "hit" });
+      const gy = isTop ? y - 25 : y - 23;
+      const gh = isTop ? 50 : 46;
+      el("rect", { x: x - 14, y: gy + 3, width: 32, height: gh, rx: 4, fill: "#030608", "fill-opacity": 0.48 }, gClosed);
+      el("rect", { x: x - 16, y: gy, width: 32, height: gh, rx: 4, fill, stroke: strk, "stroke-width": 1.3, "fill-opacity": isRed ? 0.88 : 0.96 }, gClosed);
+      el("rect", { x: x - 12, y: gy + 3, width: 6, height: gh - 6, rx: 2, fill: "#ffffff", "fill-opacity": isRed ? 0.22 : 0.10 }, gClosed);
+      el("rect", { x: x - 12, y: isTop ? y + 14 : y - 20, width: 24, height: 7, rx: 2, fill: strk, "fill-opacity": 0.65 }, gClosed);
+      el("rect", { x: x - 14, y: isTop ? gy - 3 : gy + gh - 2, width: 28, height: 5, rx: 1.5, fill: "url(#chrome)", stroke: "#2b3238", "stroke-width": 0.8 }, gClosed);
+      el("title", {}, gClosed).textContent = "Клік — відкрити ковпачок";
+
+      gOpen = el("g", { class: "hit" });
+      const fy = isTop ? y - 34 : y + 20;
+      const fh = isTop ? 10 : 22;
+      el("rect", { x: x - 14, y: fy + 2, width: 32, height: fh, rx: 2.5, fill: "#030608", "fill-opacity": 0.45 }, gOpen);
+      el("rect", { x: x - 16, y: fy, width: 32, height: fh, rx: 2.5, fill, stroke: strk, "stroke-width": 1.3 }, gOpen);
+      el("rect", { x: x - 12, y: isTop ? fy + 1.5 : fy + fh - 7, width: 24, height: isTop ? 3 : 5, rx: 1, fill: strk, "fill-opacity": 0.6 }, gOpen);
+      el("rect", { x: x - 14, y: isTop ? y - 26 : y + 18, width: 28, height: 5, rx: 1.5, fill: "url(#chrome)", stroke: "#2b3238", "stroke-width": 0.8 }, gOpen);
+      el("rect", { x: x - 20, y: fy - 3, width: 40, height: fh + 6, fill: "transparent" }, gOpen);
+      el("title", {}, gOpen).textContent = "Клік — закрити ковпачок";
+
+      const handleCap = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (onToggleGuard) onToggleGuard();
+        updateUI();
+      };
+      gClosed.addEventListener("click", handleCap);
+      gClosed.addEventListener("contextmenu", handleCap);
+      gOpen.addEventListener("click", handleCap);
+      gOpen.addEventListener("contextmenu", handleCap);
+    }
+
+    updaters.push(() => {
+      const st = getStateFn();
+      const dy = is3pos ? (st > 0.5 ? -21 : (st < -0.5 ? 21 : 0)) : (st > 0.5 ? -21 : 21);
+      lvShad.setAttribute("y2", y + dy + 2.5);
+      lvRim.setAttribute("y2", y + dy);
+      lvShaft.setAttribute("y2", y + dy);
+      lvHi.setAttribute("y2", y + dy);
+      lvTip.setAttribute("cy", y + dy);
+      lvSpec.setAttribute("cy", y + dy - 1.6);
+      if (gClosed && gOpen && getClosedFn) {
+        const closed = !!getClosedFn();
+        gClosed.style.display = closed ? "" : "none";
+        gOpen.style.display = closed ? "none" : "";
+        if (gSlotTip && gSlotSpec) {
+          const showTip = closed && dy <= 2;
+          gSlotTip.style.display = showTip ? "" : "none";
+          gSlotSpec.style.display = showTip ? "" : "none";
+          gSlotTip.setAttribute("cy", y + dy);
+          gSlotSpec.setAttribute("cy", y + dy - 1.4);
+        }
+      }
+    });
+  }
+
+  // Retained momentary pushbutton (never destroyed on press -> 100% reliable release!)
+  function createPushbutton(x, y, r, isBlue, isHeldFn, onDown) {
+    const g = el("g", { class: "hit", style: "touch-action: none;" });
+    el("circle", { cx: x + 1.5, cy: y + 2, r: r + 5.5, fill: "#030608", "fill-opacity": 0.45 }, g);
+    el("circle", { cx: x, cy: y, r: r + 5, fill: "url(#darkBezel)" }, g);
+    el("circle", { cx: x, cy: y, r: r + 2.5, fill: "url(#chrome)" }, g);
+    const cap = el("circle", { cx: x, cy: y, r, fill: isBlue ? "#1f5ec2" : "#dce4e9", stroke: "#283238", "stroke-width": 0.8 }, g);
+    const spec = el("ellipse", { cx: x - r*0.26, cy: y - r*0.28, rx: r*0.42, ry: r*0.26, fill: "#ffffff", "fill-opacity": 0.48 }, g);
+    el("circle", { cx: x, cy: y, r: r + 14, fill: "transparent" }, g);
+
+    g.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      try { g.setPointerCapture(e.pointerId); } catch (_) {}
+      onDown();
+      updateUI();
+    });
+    g.addEventListener("pointerup", (e) => {
+      e.preventDefault();
+      try { g.releasePointerCapture(e.pointerId); } catch (_) {}
+      releaseAll();
+    });
+    g.addEventListener("pointercancel", () => releaseAll());
+    g.addEventListener("contextmenu", (e) => e.preventDefault());
+
+    updaters.push(() => {
+      const held = !!isHeldFn();
+      const br = held ? r - 1.5 : r;
+      cap.setAttribute("r", br);
+      cap.setAttribute("fill", isBlue ? (held ? "#66ccff" : "#1f5ec2") : (held ? "#7b868f" : "#dce4e9"));
+      spec.setAttribute("rx", br * 0.42);
+      spec.setAttribute("ry", br * 0.26);
+    });
+  }
+
+  function createVoltmeter27(cx, cy, r) {
+    el("circle", { cx: cx + 2.5, cy: cy + 4, r: r + 10, fill: "#030608", "fill-opacity": 0.5 });
+    el("circle", { cx, cy, r: r + 9, fill: "url(#darkBezel)", stroke: "#5c6a73", "stroke-width": 1.2 });
+    el("circle", { cx, cy, r: r + 4.5, fill: "#1d2226", stroke: "#7a8994", "stroke-width": 1.1 });
+    el("circle", { cx, cy, r: r + 1.5, fill: "#0c0f12" });
+
+    const sc = (r + 7.5) * 0.78;
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([ox, oy]) => drawScrew(cx + ox*sc, cy + oy*sc, 3.2));
+
+    const startDeg = 225, spanDeg = 270;
+    for (let i = 0; i <= 30; i++) {
+      const rad = (startDeg - (i / 30) * spanDeg) * Math.PI / 180;
+      const isMaj = i % 10 === 0, isMid = i % 5 === 0;
+      const rIn = isMaj ? r - 12 : (isMid ? r - 9 : r - 6);
+      el("line", {
+        x1: cx + Math.cos(rad)*rIn, y1: cy - Math.sin(rad)*rIn,
+        x2: cx + Math.cos(rad)*(r-2), y2: cy - Math.sin(rad)*(r-2),
+        stroke: "#f0f6fa", "stroke-width": isMaj ? 2.2 : 1.1
+      });
+      if (isMaj) txt(cx + Math.cos(rad)*(r-20), cy - Math.sin(rad)*(r-20) + 4, String(i/10), 11, "#f0f6fa");
+    }
+    txt(cx, cy + r*0.58, "V×10", 9, "#b7c6cf");
+
+    const nShad = el("line", { stroke: "#000000", "stroke-opacity": 0.55, "stroke-width": 2.8, "stroke-linecap": "round" });
+    const needle = el("line", { stroke: "#ffffff", "stroke-width": 2.4, "stroke-linecap": "round" });
+    el("circle", { cx, cy, r: 5.5, fill: "#283036", stroke: "#7a8891", "stroke-width": 0.9 });
+    el("circle", { cx, cy, r: 2.4, fill: "#cfd8de" });
+    el("circle", { cx, cy, r: r + 1, fill: "url(#glassGlare)" });
+
+    updaters.push((M) => {
+      const vc = Math.max(0, Math.min(30, M.volt));
+      const nrad = (startDeg - (vc / 30) * spanDeg) * Math.PI / 180;
+      const x1 = cx - Math.cos(nrad)*7, y1 = cy + Math.sin(nrad)*7;
+      const x2 = cx + Math.cos(nrad)*(r-7), y2 = cy - Math.sin(nrad)*(r-7);
+      nShad.setAttribute("x1", x1 + 1.5); nShad.setAttribute("y1", y1 + 2);
+      nShad.setAttribute("x2", x2 + 1.5); nShad.setAttribute("y2", y2 + 2);
+      needle.setAttribute("x1", x1); needle.setAttribute("y1", y1);
+      needle.setAttribute("x2", x2); needle.setAttribute("y2", y2);
+    });
+  }
+
+  function createVoltSelector(cx, cy) {
+    // Білі обмежувальні риски під АКК1 (210°) та АКК4 (-30°)
+    [210, -30].forEach(deg => {
+      const rad = deg * Math.PI / 180;
+      el("line", {
+        x1: cx + Math.cos(rad)*32, y1: cy - Math.sin(rad)*32,
+        x2: cx + Math.cos(rad)*52, y2: cy - Math.sin(rad)*52,
+        stroke: "#eef4f7", "stroke-width": 1.8, "stroke-linecap": "round"
+      });
+    });
+    const dots = [], lbls = [];
+    for (let i = 0; i < 7; i++) {
+      const rad = VOLT27_ANGLES[i] * Math.PI / 180;
+      const dx = cx + Math.cos(rad)*34, dy = cy - Math.sin(rad)*34;
+      const lx = cx + Math.cos(rad)*56, ly = cy - Math.sin(rad)*50 + 3;
+      const posG = el("g", { class: "hit" });
+      dots.push(el("circle", { cx: dx, cy: dy, r: 3.1, fill: "#eef4f7", stroke: "#1c2429", "stroke-width": 0.8 }, posG));
+      lbls.push(txt(lx, ly, VOLT27_LABELS[i], 9.2, "#eef4f7", "middle", posG));
+      el("circle", { cx: lx, cy: ly - 3, r: 16, fill: "transparent" }, posG);
+      posG.addEventListener("click", (e) => { e.preventDefault(); S.voltSel = i; updateUI(); });
+    }
+
+    const g = el("g", { class: "hit" });
+    // Автентична бакелітова ручка-«клювик» 1:1 (вузький високий прапорець + виступаюча плоска п'ята + гвинт нижче центру)
+    const knobRot = el("g", { transform: `translate(${cx} ${cy}) rotate(0)` }, g);
+    // Тінь від круглої юбки та довгого прапорця
+    el("circle", { cx: 2.5, cy: 3.5, r: 17, fill: "#030608", "fill-opacity": 0.45 }, knobRot);
+    el("path", {
+      d: "M -2.2 -26.5 L 2.2 -26.5 L 7.8 -6 L 7.8 19.5 L 6.6 22.8 L -6.6 22.8 L -7.8 19.5 L -7.8 -6 Z",
+      transform: "translate(2.5 3.5)", fill: "#030608", "fill-opacity": 0.5
+    }, knobRot);
+    // Кругла бакелітова юбка-основа (видна з боків від вузького прапорця)
+    el("circle", { cx: 0, cy: 0, r: 16.8, fill: "url(#bakelite)", stroke: "#281004", "stroke-width": 1.3 }, knobRot);
+    el("circle", { cx: 0, cy: 0, r: 13.4, fill: "none", stroke: "#3a1807", "stroke-width": 1.1 }, knobRot);
+    // Вузький високий корпус «клювика» (загострений носик вгору, пряме тіло, плоска п'ята виступає за юбку на 6 px)
+    el("path", {
+      d: "M -2.2 -26.5 L 2.2 -26.5 L 7.8 -6 L 7.8 19.5 L 6.6 22.8 L -6.6 22.8 L -7.8 19.5 L -7.8 -6 Z",
+      fill: "url(#bakelite)", stroke: "#260f04", "stroke-width": 1.25, "stroke-linejoin": "round"
+    }, knobRot);
+    // Темна скошена нижня грань п'яти для 3D-об'єму
+    el("path", {
+      d: "M -7.6 19.2 L 7.6 19.2 L 6.5 22.5 L -6.5 22.5 Z",
+      fill: "#2e1205", "fill-opacity": 0.85
+    }, knobRot);
+    // Світлий карамельний верхній гребінь уздовж прапорця
+    el("path", {
+      d: "M -1.5 -24.5 L 1.5 -24.5 L 5.2 -6 L 5.0 18.8 L -5.0 18.8 L -5.2 -6 Z",
+      fill: "url(#bakRidge)", "fill-opacity": 0.92
+    }, knobRot);
+    // Чітка біла ризка-покажчик на носику
+    el("line", { x1: 0, y1: -11, x2: 0, y2: -25.2, stroke: "#ffffff", "stroke-width": 2.1, "stroke-linecap": "round" }, knobRot);
+    // Заглиблений сріблястий гвинт зі шліцом нижче центру (як на реальному фото)
+    el("circle", { cx: 0, cy: 8.5, r: 4.5, fill: "#281105", stroke: "#8f542a", "stroke-width": 0.8 }, knobRot);
+    el("circle", { cx: 0, cy: 8.5, r: 3.1, fill: "url(#chrome)", stroke: "#485259", "stroke-width": 0.6 }, knobRot);
+    el("line", { x1: -2.0, y1: 7.2, x2: 2.0, y2: 9.8, stroke: "#2b3238", "stroke-width": 1.0 }, knobRot);
+    el("circle", { cx, cy, r: 30, fill: "transparent" }, g);
+    el("title", {}, g).textContent = "Клік ліворуч/праворуч, по підпису або колесо — обертання галетника";
+
+    g.addEventListener("click", (e) => {
+      e.preventDefault();
+      const pt = svgPoint(e);
+      S.voltSel = Math.max(0, Math.min(6, S.voltSel + (pt.x < cx ? -1 : 1)));
+      updateUI();
+    });
+    g.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      S.voltSel = Math.max(0, S.voltSel - 1);
+      updateUI();
+    });
+    g.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      S.voltSel = Math.max(0, Math.min(6, S.voltSel + (e.deltaY < 0 ? 1 : -1)));
+      updateUI();
+    }, { passive: false });
+
+    updaters.push(() => {
+      for (let i = 0; i < 7; i++) {
+        const c = (S.voltSel === i) ? "#ffe82e" : "#eef4f7";
+        dots[i].setAttribute("fill", c);
+        lbls[i].setAttribute("fill", c);
+      }
+      const rotDeg = 90 - VOLT27_ANGLES[S.voltSel];
+      knobRot.setAttribute("transform", `translate(${cx} ${cy}) rotate(${rotDeg})`);
+    });
+  }
+
+  function createRheostat(cx, cy) {
+    const g = el("g", { class: "hit" });
+    // ClipPath для вертикально зрізаного корпусу реостата (1:1 як на фото 1000071094.jpg)
+    const clipId = "rheoClip";
+    const cp = el("clipPath", { id: clipId }, svg.querySelector("defs"));
+    el("rect", { x: cx - 44, y: cy - 52, width: 88, height: 104 }, cp);
+
+    // Тінь під корпусом
+    el("ellipse", { cx: cx + 2.5, cy: cy + 4, rx: 45, ry: 50, fill: "#030608", "fill-opacity": 0.48 }, g);
+
+    // Зовнішній металевий фланець із плоскими вертикальними боками
+    const bodyG = el("g", { "clip-path": `url(#${clipId})` }, g);
+    el("circle", { cx, cy, r: 50, fill: "#1f2529", stroke: "#101417", "stroke-width": 1.4 }, bodyG);
+    el("circle", { cx, cy, r: 48.2, fill: "url(#chrome)", stroke: "#2b3339", "stroke-width": 1.2 }, bodyG);
+    el("circle", { cx, cy, r: 44.8, fill: "#485259", stroke: "#181d21", "stroke-width": 1.6 }, bodyG);
+    // М'який металевий градієнт внутрішньої пластини
+    el("circle", { cx, cy, r: 43.2, fill: "url(#darkBezel)", "fill-opacity": 0.45 }, bodyG);
+    // Тонка світла/темна фаска на вертикальних зрізах
+    el("line", { x1: cx - 43.4, y1: cy - 26, x2: cx - 43.4, y2: cy + 26, stroke: "#252c31", "stroke-width": 1.4 }, g);
+    el("line", { x1: cx + 43.4, y1: cy - 26, x2: cx + 43.4, y2: cy + 26, stroke: "#252c31", "stroke-width": 1.4 }, g);
+
+    // 4 великі круглі сріблясті шайби по кутах із чорними центрами (1:1)
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([ox, oy]) => {
+      const wx = cx + ox * 29.5, wy = cy + oy * 29.5;
+      el("circle", { cx: wx + 0.8, cy: wy + 1.2, r: 7.4, fill: "#030608", "fill-opacity": 0.45 }, g);
+      el("circle", { cx: wx, cy: wy, r: 7.2, fill: "url(#chrome)", stroke: "#22292e", "stroke-width": 1.1 }, g);
+      el("circle", { cx: wx, cy: wy, r: 3.1, fill: "#0a0d0f", stroke: "#58636b", "stroke-width": 0.6 }, g);
+    });
+
+    // Чорний круглий циферблат у центрі
+    el("circle", { cx, cy, r: 35.5, fill: "#181d21", stroke: "#2b3339", "stroke-width": 1.0 }, g);
+    el("circle", { cx, cy, r: 34.0, fill: "#0a0c0e" }, g);
+
+    // Вигнуті по дузі червоні написи МЕНЬШЕ / БОЛЬШЕ та стрілки (1:1)
+    const defs = svg.querySelector("defs");
+    // Дуга для МЕНЬШЕ (зліва вгору за годинниковою)
+    el("path", {
+      id: "rheoArcL",
+      d: `M ${cx - 27.5} ${cy + 13} A 30.2 30.2 0 0 1 ${cx - 12} ${cy - 27.5}`,
+      fill: "none"
+    }, defs);
+    // Дуга для БОЛЬШЕ (зверху справа вниз за годинниковою)
+    el("path", {
+      id: "rheoArcR",
+      d: `M ${cx + 12} ${cy - 27.5} A 30.2 30.2 0 0 1 ${cx + 27.5} ${cy + 15}`,
+      fill: "none"
+    }, defs);
+
+    const tL = el("text", { fill: "#c92b28", "font-size": 8.4, "font-weight": 700, "letter-spacing": "0.6px" }, g);
+    const tpL = el("textPath", { href: "#rheoArcL", startOffset: "50%", "text-anchor": "middle" }, tL);
+    tpL.textContent = "МЕНЬШЕ";
+
+    const tR = el("text", { fill: "#c92b28", "font-size": 8.4, "font-weight": 700, "letter-spacing": "0.6px" }, g);
+    const tpR = el("textPath", { href: "#rheoArcR", startOffset: "50%", "text-anchor": "middle" }, tR);
+    tpR.textContent = "БОЛЬШЕ";
+
+    // Червоні дугові стрілки зверху ліворуч (←) та праворуч (→)
+    el("path", {
+      d: `M ${cx - 3.5} ${cy - 29.2} A 29.5 29.5 0 0 0 ${cx - 14.5} ${cy - 25.5}`,
+      fill: "none", stroke: "#c92b28", "stroke-width": 1.35
+    }, g);
+    el("polygon", {
+      points: `${cx - 16.5},${cy - 24.4} ${cx - 11.5},${cy - 23.8} ${cx - 13.0},${cy - 27.6}`,
+      fill: "#c92b28"
+    }, g);
+    el("path", {
+      d: `M ${cx + 3.5} ${cy - 29.2} A 29.5 29.5 0 0 1 ${cx + 14.5} ${cy - 25.5}`,
+      fill: "none", stroke: "#c92b28", "stroke-width": 1.35
+    }, g);
+    el("polygon", {
+      points: `${cx + 16.5},${cy - 24.4} ${cx + 11.5},${cy - 23.8} ${cx + 13.0},${cy - 27.6}`,
+      fill: "#c92b28"
+    }, g);
+
+    // Ручка-«клювик» реостата 1:1 (кругла карамельна основа + вузький носик + кругле потовщення в центрі + довгий плоский хвіст)
+    const rheoRot = el("g", { transform: `translate(${cx} ${cy}) rotate(0)` }, g);
+    // Тінь від круглої основи та «клювика»
+    el("circle", { cx: 2.2, cy: 3.2, r: 22.8, fill: "#030608", "fill-opacity": 0.45 }, rheoRot);
+    el("path", {
+      d: "M -2.6 -32.5 L 2.6 -32.5 L 5.2 -10.5 C 9.2 -8.2, 10.6 -4.5, 10.6 0 C 10.6 4.5, 9.0 8.2, 6.2 10.2 L 7.4 29.5 C 7.4 31.2, 6.2 32.2, 4.6 32.2 L -4.6 32.2 C -6.2 32.2, -7.4 31.2, -7.4 29.5 L -6.2 10.2 C -9.0 8.2, -10.6 4.5, -10.6 0 C -10.6 -4.5, -9.2 -8.2, -5.2 -10.5 Z",
+      transform: "translate(2.2 3.2)", fill: "#030608", "fill-opacity": 0.55
+    }, rheoRot);
+    // Круглий бакелітовий диск позаду
+    el("circle", { cx: 0, cy: 0, r: 22.4, fill: "url(#bakelite)", stroke: "#2a1104", "stroke-width": 1.2 }, rheoRot);
+    // Скульптурний силует «клювика» 1:1 (вузький носик + центральна кругла «муфта» + довгий плоский хвіст)
+    el("path", {
+      d: "M -2.6 -32.5 L 2.6 -32.5 L 5.2 -10.5 C 9.2 -8.2, 10.6 -4.5, 10.6 0 C 10.6 4.5, 9.0 8.2, 6.2 10.2 L 7.4 29.5 C 7.4 31.2, 6.2 32.2, 4.6 32.2 L -4.6 32.2 C -6.2 32.2, -7.4 31.2, -7.4 29.5 L -6.2 10.2 C -9.0 8.2, -10.6 4.5, -10.6 0 C -10.6 -4.5, -9.2 -8.2, -5.2 -10.5 Z",
+      fill: "url(#bakelite)", stroke: "#281004", "stroke-width": 1.15, "stroke-linejoin": "round"
+    }, rheoRot);
+    // Темна скошена нижня грань хвоста
+    el("path", {
+      d: "M -7.1 28.5 L 7.1 28.5 L 5.6 32.0 L -5.6 32.0 Z",
+      fill: "#260f04", "fill-opacity": 0.85
+    }, rheoRot);
+    // Світлий карамельний верхній гребінь (носик + кільце навколо центру + хвіст)
+    el("path", {
+      d: "M -1.8 -31.0 L 1.8 -31.0 L 3.8 -10.5 C 7.2 -8.4, 8.6 -4.4, 8.6 0 C 8.6 4.4, 7.0 7.8, 4.6 9.8 L 5.4 28.2 L -5.4 28.2 L -4.6 9.8 C -7.0 7.8, -8.6 4.4, -8.6 0 C -8.6 -4.4, -7.2 -8.4, -3.8 -10.5 Z",
+      fill: "url(#bakRidge)", "fill-opacity": 0.9
+    }, rheoRot);
+    // Чітка біла ризка-покажчик на носику
+    el("line", { x1: 0, y1: -14.5, x2: 0, y2: -31.8, stroke: "#ffffff", "stroke-width": 2.1, "stroke-linecap": "round" }, rheoRot);
+    // Плоский матовий оливково-латунний центр (1:1 як на фото)
+    el("circle", { cx: 0, cy: 0, r: 6.2, fill: "#b09f72", stroke: "#694121", "stroke-width": 1.0 }, rheoRot);
+    el("circle", { cx: -0.6, cy: -0.6, r: 4.8, fill: "#bfb084", "fill-opacity": 0.55 }, rheoRot);
+
+    el("circle", { cx, cy, r: 49, fill: "transparent" }, g);
+    el("title", {}, g).textContent = "Тягніть, клікайте ліворуч/праворуч або крутіть колесо (регулює напругу ГС-12ТО ВСУ 24–30 В)";
+
+    g.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) return;
+      const pt = svgPoint(e);
+      dragRheo = { startX: pt.x, startY: pt.y, startVal: S.rheo, moved: false };
+    });
+    g.addEventListener("click", (e) => {
+      e.preventDefault();
+      if (dragRheo && dragRheo.moved) return;
+      const pt = svgPoint(e);
+      const step = (pt.x < cx) ? -0.05 : 0.05;
+      S.rheo = Math.max(0, Math.min(1, Math.round((S.rheo + step) * 100) / 100));
+      updateUI();
+    });
+    g.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      S.rheo = Math.max(0, Math.round((S.rheo - 0.05) * 100) / 100);
+      updateUI();
+    });
+    g.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      S.rheo = Math.max(0, Math.min(1, Math.round((S.rheo + (e.deltaY < 0 ? 0.05 : -0.05)) * 100) / 100));
+      updateUI();
+    }, { passive: false });
+
+    updaters.push(() => {
+      const deg = 90 - (210 - S.rheo * 240);
+      rheoRot.setAttribute("transform", `translate(${cx} ${cy}) rotate(${deg})`);
+    });
+  }
+
+  function initPanel() {
+    buildDefs();
+
+    el("rect", { x: 0, y: 0, width: 960, height: 780, fill: "url(#panelPaint)" });
+    el("rect", { x: 0, y: 0, width: 960, height: 780, fill: "url(#panelSheen)" });
+    el("rect", { x: 2, y: 2, width: 956, height: 776, fill: "none", stroke: "#233640", "stroke-width": 3 });
+    el("rect", { x: 4, y: 4, width: 952, height: 772, fill: "none", stroke: "#8ab0c2", "stroke-opacity": 0.35, "stroke-width": 1.2 });
+
+    [[18,42],[456,42],[942,42],[18,762],[456,762],[942,762]].forEach(([x,y]) => drawScrew(x, y, 5.8));
+
+    txt(195, 52, "ЛЕВЫЙ БОРТ", 18, "#f0f6fa");
+    txt(550, 52, "ПРАВЫЙ БОРТ", 18, "#f0f6fa");
+    el("line", { x1: 390, y1: 32, x2: 390, y2: 58, stroke: "#e4eef3", "stroke-width": 2 });
+    el("line", { x1: 756, y1: 30, x2: 756, y2: 600, stroke: "#e4eef3", "stroke-width": 2 });
+    el("line", { x1: 756, y1: 444, x2: 954, y2: 444, stroke: "#e4eef3", "stroke-width": 2 });
+    el("line", { x1: 724, y1: 600, x2: 954, y2: 600, stroke: "#e4eef3", "stroke-width": 2 });
+    el("line", { x1: 724, y1: 600, x2: 724, y2: 774, stroke: "#e4eef3", "stroke-width": 2 });
+
+    const vtxt = (x, y, s) => {
+      el("text", { x, y, "font-size": 14, fill: "#edf4f7", "text-anchor": "middle", "font-weight": "700", "letter-spacing": "0.6px", transform: `rotate(-90 ${x} ${y})` }).textContent = s;
+    };
+    vtxt(22, 138, "АВАР. ПИТАНИЕ");
+    el("line", { x1: 8, y1: 224, x2: 36, y2: 224, stroke: "#e4eef3", "stroke-width": 2 });
+    vtxt(22, 330, "ПОСТОЯННЫЙ ТОК");
+    el("line", { x1: 8, y1: 434, x2: 36, y2: 434, stroke: "#e4eef3", "stroke-width": 2 });
+    vtxt(22, 595, "ПЕРЕМЕННЫЙ ТОК");
+
+    const bus = (x1,y1,x2,y2) => el("line", { x1, y1, x2, y2, stroke: "#e6f0f5", "stroke-width": 2.6, "stroke-linecap": "round" });
+    bus(166,240,614,240); bus(166,240,166,378); bus(244,240,244,378);
+    bus(316,240,316,396); bus(464,240,464,396); bus(536,240,536,378); bus(614,240,614,378);
+    bus(166,458,614,458); bus(166,458,166,650); bus(244,458,244,650);
+    bus(316,458,316,608); bus(464,458,464,608); bus(536,458,536,650); bus(614,458,614,650);
+
+    // ===== TOP: АВАР. ПИТАНИЕ =====
+    txt(90, 56, "ПРЕОБР.", 10); txt(90, 69, "ЛЕВ.", 10);
+    createRoundLamp(90, 100, 16, "~", "#2bf55a", "#195238", M => M.testLit || M.po750On);
+    createToggle(90, 164, false, "black_top", () => S.psoL, () => S.psoLGuard === 0,
+      () => { S.psoL = S.psoL ? 0 : 1; },
+      () => { S.psoLGuard = S.psoLGuard ? 0 : 1; if (!S.psoLGuard) S.psoL = 0; });
+    txt(90, 132, "ВКЛ. РУЧН.", 9);
+    txt(90, 204, "АВТ.", 9);
+
+    txt(200, 68, "ПИТ. ОТ АКК.", 10);
+    createAnnunciator(200, 96, 54, 26, "АВАР", "ПИТАН", "amber", M => M.testLit || (S.oakb[0] === 1 && M.dcPwr));
+    createToggle(200, 152, false, "red_top", () => S.oakb[0], () => S.oakbGuard[0] === 0,
+      () => { S.oakb[0] = S.oakb[0] ? 0 : 1; },
+      () => { S.oakbGuard[0] = S.oakbGuard[0] ? 0 : 1; if (!S.oakbGuard[0]) S.oakb[0] = 0; });
+    txt(200, 190, "ОТКЛ.", 9);
+
+    txt(390, 96, "АККУМУЛЯТОРЫ", 13);
+    [[296.7,"О"],[320,"Т"],[343.3,"К"],[366.7,"Л"],[390,"Ю"],[413.3,"Ч"],[436.7,"Е"],[460,"Н"],[483.3,"О"]].forEach(([lx, ch]) => {
+      txt(lx, 186, ch, 11);
+    });
+    const akbXs = [285, 355, 425, 495];
+    akbXs.forEach((x, i) => {
+      txt(x, 114, String(i + 1), 11);
+      createToggle(x, 148, false, "black_bot", () => S.akb[i], () => S.akbGuard[i] === 1,
+        () => { S.akb[i] = S.akb[i] ? 0 : 1; },
+        () => { S.akbGuard[i] = S.akbGuard[i] ? 0 : 1; if (S.akbGuard[i]) S.akb[i] = 1; });
+    });
+
+    txt(580, 68, "ПИТ. ОТ АКК.", 10);
+    createAnnunciator(580, 96, 54, 26, "АВАР", "ПИТАН", "amber", M => M.testLit || (S.oakb[1] === 1 && M.dcPwr));
+    createToggle(580, 152, false, "red_top", () => S.oakb[1], () => S.oakbGuard[1] === 0,
+      () => { S.oakb[1] = S.oakb[1] ? 0 : 1; },
+      () => { S.oakbGuard[1] = S.oakbGuard[1] ? 0 : 1; if (!S.oakbGuard[1]) S.oakb[1] = 0; });
+    txt(580, 190, "ОТКЛ.", 9);
+
+    txt(690, 56, "ПРЕОБР.", 10); txt(690, 69, "ПРАВ.", 10);
+    createRoundLamp(690, 100, 16, "~", "#2bf55a", "#195238", M => M.testLit || (S.psoR === 1 && M.dcPwr));
+    createToggle(690, 164, false, "black_top", () => S.psoR, () => S.psoRGuard === 0,
+      () => { S.psoR = S.psoR ? 0 : 1; },
+      () => { S.psoRGuard = S.psoRGuard ? 0 : 1; if (!S.psoRGuard) S.psoR = 0; });
+    txt(690, 132, "ВКЛ. РУЧН.", 9);
+    txt(690, 204, "АВТ.", 9);
+
+    // ===== MIDDLE: ПОСТОЯННЫЙ ТОК =====
+    createAnnunciator(205, 240, 114, 18, "П/СИСТ.=НА АККУМ", "", "amber", M => M.testLit || (M.dcPwr && M.dcL > 15 && M.dcL < 27));
+    createAnnunciator(575, 240, 114, 18, "П/СИСТ.=НА АККУМ", "", "amber", M => M.testLit || (M.dcPwr && M.dcR > 15 && M.dcR < 27));
+
+    createRoundLamp(390, 240, 16, "-", "#2bf55a", "#195238", M => M.testLit || (M.dcTiePhys && M.dcPwr));
+    createToggle(390, 304, false, "black_top", () => S.dcTieSw, () => S.dcTieGuard === 0,
+      () => { S.dcTieSw = S.dcTieSw ? 0 : 1; },
+      () => { S.dcTieGuard = S.dcTieGuard ? 0 : 1; if (!S.dcTieGuard) S.dcTieSw = 0; });
+    txt(390, 272, "ОБЪЕДИН.", 9);
+    txt(390, 342, "РАЗЪЕДИН.", 9);
+
+    const vuXs = [166, 244, 536, 614];
+    vuXs.forEach((x, i) => {
+      createRoundLamp(x, 304, 16, "-", "#ffb01a", "#6e471c", M => M.testLit || (M.dcPwr && !M.vuOk[i]));
+      createToggle(x, 374, false, "black_bot", () => S.vu[i], () => S.vuGuard[i] === 0,
+        () => { S.vu[i] = S.vu[i] ? 0 : 1; },
+        () => { S.vuGuard[i] = S.vuGuard[i] ? 0 : 1; if (S.vuGuard[i] === 0) S.vu[i] = 1; });
+    });
+    txt(182, 338, "1", 10); txt(205, 338, "ВУ", 10); txt(228, 338, "2", 10); txt(205, 408, "ОТКЛ.", 9);
+    txt(552, 338, "3", 10); txt(575, 338, "ВУ", 10); txt(598, 338, "4", 10); txt(575, 408, "ОТКЛ.", 9);
+
+    createRoundLamp(316, 330, 16, "|", "#2bf55a", "#195238", M => M.testLit || M.vsuDcOn);
+    txt(310, 366, "ВСУ", 10, "#eef5f8", "end"); txt(322, 366, "=", 11, "#eef5f8", "start");
+    createToggle(316, 396, false, null, () => S.vsu27, null, () => { S.vsu27 = S.vsu27 ? 0 : 1; });
+    txt(316, 428, "ОТКЛ.", 9);
+
+    createRoundLamp(464, 330, 16, "|", "#2bf55a", "#195238", M => M.testLit || M.rapDcOn);
+    txt(458, 366, "РАП", 10, "#eef5f8", "end"); txt(470, 366, "=", 11, "#eef5f8", "start");
+    createToggle(464, 396, true, "black_top", () => -S.rap27, () => (S.rap27Guard === 0 && S.rap27 >= -0.5),
+      (e) => {
+        const pt = svgPoint(e);
+        if (pt.y < 402) S.rap27 = Math.max(-1, S.rap27 - 1);
+        else S.rap27 = Math.min(1, S.rap27 + 1);
+        if (S.rap27 < -0.5) S.rap27Guard = 1;
+      },
+      () => {
+        S.rap27Guard = S.rap27Guard ? 0 : 1;
+        if (!S.rap27Guard && S.rap27 < -0.5) S.rap27 = 1;
+      });
+    const rapLbl = txt(464, 430, "БОРТ", 9);
+    updaters.push(() => { rapLbl.textContent = S.rap27 < -0.5 ? "РАП" : (S.rap27 > 0.5 ? "БОРТ" : "ОТКЛ."); });
+
+    // ===== BOTTOM: ПЕРЕМЕННЫЙ ТОК =====
+    createAnnunciator(205, 458, 114, 18, "П/СИСТ.~ ОБЕСТОЧ.", "", "red", M => M.testLit || (M.dcPwr && M.acL < 100));
+    createAnnunciator(575, 458, 114, 18, "П/СИСТ.~ ОБЕСТОЧ.", "", "red", M => M.testLit || (M.dcPwr && M.acR < 100));
+
+    createRoundLamp(390, 458, 16, "-", "#2bf55a", "#195238", M => M.testLit || (M.acTiePhys && (M.acL > 100 || M.acR > 100)));
+    createToggle(390, 522, false, "black_top", () => S.acTieSw, () => S.acTieGuard === 0,
+      () => { S.acTieSw = S.acTieSw ? 0 : 1; },
+      () => { S.acTieGuard = S.acTieGuard ? 0 : 1; if (!S.acTieGuard) S.acTieSw = 0; });
+    txt(390, 490, "ОБЪЕДИН.", 9);
+    txt(390, 560, "РАЗЪЕДИН.", 9);
+
+    txt(90, 424, "НАВИГАЦИЯ", 10); txt(90, 437, "ШИНА Д", 10);
+    createAnnunciator(90, 462, 54, 26, "С ПРАВ", "БОРТА", "yellow", M => M.testLit || M.fromR);
+    txt(90, 514, "ВОССТАН.", 9); txt(90, 525, "ПИТАНИЕ", 9);
+    createPushbutton(90, 548, 11, false, () => S.restL, () => { S.restL = true; const M = compute(); if (M.acL > 100 && !S.fail36L) S.bppLOnR = false; });
+
+    txt(690, 424, "НАВИГАЦИЯ", 10); txt(690, 437, "ШИНА Д", 10);
+    createAnnunciator(690, 462, 54, 26, "С ЛЕВ", "БОРТА", "yellow", M => M.testLit || M.fromL);
+    txt(690, 514, "ВОССТАН.", 9); txt(690, 525, "ПИТАНИЕ", 9);
+    createPushbutton(690, 548, 11, false, () => S.restR, () => { S.restR = true; const M = compute(); if (M.acR > 100 && !S.fail36R) S.bppROnL = false; });
+
+    vuXs.forEach((x, i) => {
+      createRoundLamp(x, 518, 16, "-", "#ffb01a", "#6e471c", M => M.testLit || (M.dcPwr && !M.genOn[i] && (S.engRun[i] || S.gen[i] === 1)));
+      createToggle(x, 588, false, "sides", () => S.gen[i], null, () => { S.gen[i] = S.gen[i] ? 0 : 1; });
+      createAnnunciator(x, 650, 54, 26, "ОТКАЗ", "ГП", "amber", M => M.testLit || (M.dcPwr && (!S.engRun[i] || S.failGen[i] === 1 || S.rascepSw[i] === 1)));
+      createToggle(x, 718, false, "red_bot", () => S.rascepSw[i], () => S.rascepGuard[i] === 0,
+        () => { S.rascepSw[i] = S.rascepSw[i] ? 0 : 1; },
+        () => { S.rascepGuard[i] = S.rascepGuard[i] ? 0 : 1; });
+    });
+    txt(180, 554, "1", 10); txt(205, 554, "ГЕНЕР.", 10); txt(230, 554, "2", 10); txt(205, 622, "ОТКЛ.", 9);
+    txt(205, 690, "РАСЦЕП.", 9); txt(205, 701, "ГП", 9); txt(205, 756, "ОТКЛ.", 9);
+    txt(550, 554, "3", 10); txt(575, 554, "ГЕНЕР.", 10); txt(600, 554, "4", 10); txt(575, 622, "ОТКЛ.", 9);
+    txt(575, 690, "РАСЦЕП.", 9); txt(575, 701, "ГП", 9); txt(575, 756, "ОТКЛ.", 9);
+
+    createRoundLamp(316, 544, 16, "~", "#2bf55a", "#195238", M => M.testLit || M.vsuAcOn);
+    txt(310, 578, "ВСУ", 10, "#eef5f8", "end"); txt(322, 578, "~", 11, "#eef5f8", "start");
+    createToggle(316, 608, false, null, () => S.vsuAc, null, () => { S.vsuAc = S.vsuAc ? 0 : 1; });
+    txt(316, 642, "ОТКЛ.", 9);
+
+    createRoundLamp(464, 544, 16, "~", "#2bf55a", "#195238", M => M.testLit || M.rapAcOn);
+    txt(458, 578, "РАП", 10, "#eef5f8", "end"); txt(470, 578, "~", 11, "#eef5f8", "start");
+    createToggle(464, 608, false, null, () => S.rapAc, null, () => { S.rapAc = S.rapAc ? 0 : 1; });
+    txt(464, 642, "ОТКЛ.", 9);
+
+    txt(90, 694, "ПРОВЕРКА", 10); txt(90, 706, "ЛАМП", 10);
+    createPushbutton(90, 728, 11, true, () => S.lampTest, () => { S.lampTest = true; });
+
+    // ===== RIGHT COLUMN =====
+    txt(858, 56, "27V", 24, "#f0f6fa");
+    createVoltmeter27(858, 128, 42);
+    createVoltSelector(858, 252);
+    createRheostat(858, 372);
+
+    txt(858, 462, "ОБОГРЕВ АККУМ.", 11);
+    createAnnunciator(814, 492, 54, 26, "ОТКАЗ", "ПРОВ.", "amber", M => M.testLit || (M.dcPwr && S.heat[0] === -1));
+    createAnnunciator(902, 492, 54, 26, "ОТКАЗ", "ПРОВ.", "amber", M => M.testLit || (M.dcPwr && S.heat[1] === -1));
+    [814, 902].forEach((x, i) => {
+      createToggle(x, 548, true, null, () => S.heat[i], null,
+        (e) => {
+          const pt = svgPoint(e);
+          if (pt.y > 554) S.heat[i] = Math.max(-1, S.heat[i] - 1);
+          else S.heat[i] = Math.min(1, S.heat[i] + 1);
+        },
+        () => { S.heat[i] = Math.max(-1, S.heat[i] - 1); });
+    });
+    txt(858, 534, "ВКЛ.", 9); txt(858, 554, "ОТКЛ.", 9); txt(858, 576, "ПРОВЕРКА", 9);
+
+    txt(838, 620, "ПИТАНИЕ АГБ,ВК", 12);
+    createAnnunciator(786, 648, 62, 26, "ОТ", "ПТ-125Ц", "green", M => M.testLit || M.pt125On);
+    createAnnunciator(866, 648, 62, 26, "ОТ Б/С", "КОНТР.", "amber", M => M.testLit || (M.dcPwr && (!M.pt125On || S.pt125 < -0.5)));
+    el("line", { x1: 801, y1: 690, x2: 801, y2: 738, stroke: "#e4eef3", "stroke-width": 1.4 });
+    el("line", { x1: 801, y1: 690, x2: 805, y2: 690, stroke: "#e4eef3", "stroke-width": 1.4 });
+    el("line", { x1: 801, y1: 712, x2: 805, y2: 712, stroke: "#e4eef3", "stroke-width": 1.4 });
+    el("line", { x1: 801, y1: 738, x2: 805, y2: 738, stroke: "#e4eef3", "stroke-width": 1.4 });
+    createToggle(782, 710, true, "black_slot", () => S.pt125, () => (S.pt125Guard === 1 && S.pt125 >= -0.5),
+      (e) => {
+        if (S.pt125Guard === 1) {
+          S.pt125 = (S.pt125 > 0.5) ? 0 : 1;
+        } else {
+          const pt = svgPoint(e);
+          if (pt.y < 706) S.pt125 = Math.min(1, S.pt125 + 1);
+          else S.pt125 = Math.max(-1, S.pt125 - 1);
+        }
+      },
+      () => {
+        S.pt125Guard = S.pt125Guard ? 0 : 1;
+        if (S.pt125Guard === 1 && S.pt125 < -0.5) S.pt125 = 0;
+      });
+    txt(808, 693, "ВКЛ.", 9, "#eef5f8", "start");
+    txt(808, 715, "ОТКЛ.", 9, "#eef5f8", "start");
+    txt(808, 741, "КОНТР.", 9, "#eef5f8", "start");
+
+    const agbG = el("g", { class: "hit" });
+    txt(882, 680, "I", 10);
+    el("circle", { cx: 883.5, cy: 712.5, r: 13.5, fill: "#030608", "fill-opacity": 0.48 }, agbG);
+    el("circle", { cx: 882, cy: 710, r: 12.5, fill: "url(#darkBezel)" }, agbG);
+    el("circle", { cx: 882, cy: 710, r: 10.2, fill: "url(#chrome)" }, agbG);
+    el("circle", { cx: 882, cy: 710, r: 5.5, fill: "#101418" }, agbG);
+    const agbShad = el("line", { x1: 884, y1: 712, x2: 884, y2: 694, stroke: "#020508", "stroke-opacity": 0.55, "stroke-width": 8, "stroke-linecap": "round" }, agbG);
+    const agbRim  = el("line", { x1: 882, y1: 710, x2: 882, y2: 692, stroke: "#181e24", "stroke-width": 7.6, "stroke-linecap": "round" }, agbG);
+    const agbShaft = el("line", { x1: 882, y1: 710, x2: 882, y2: 692, stroke: "url(#leverGrad)", "stroke-width": 5.4, "stroke-linecap": "round" }, agbG);
+    const agbTip  = el("circle", { cx: 882, cy: 692, r: 5.6, fill: "url(#chrome)", stroke: "#1d242a", "stroke-width": 1.2 }, agbG);
+    const agbSpec = el("circle", { cx: 880.6, cy: 690.6, r: 2.1, fill: "#ffffff", "fill-opacity": 0.88 }, agbG);
+    el("circle", { cx: 882, cy: 710, r: 26, fill: "transparent" }, agbG);
+    agbG.addEventListener("click", () => { S.agbVk = (S.agbVk + 1) % 3; updateUI(); });
+    txt(862, 742, "II", 10); txt(902, 742, "III", 10);
+    updaters.push(() => {
+      const dx = S.agbVk === 1 ? -13 : (S.agbVk === 2 ? 13 : 0);
+      const dy = S.agbVk === 0 ? -18 : 14;
+      agbShad.setAttribute("x2", 882 + dx + 2.5); agbShad.setAttribute("y2", 710 + dy + 2.5);
+      agbRim.setAttribute("x2", 882 + dx); agbRim.setAttribute("y2", 710 + dy);
+      agbShaft.setAttribute("x2", 882 + dx); agbShaft.setAttribute("y2", 710 + dy);
+      agbTip.setAttribute("cx", 882 + dx); agbTip.setAttribute("cy", 710 + dy);
+      agbSpec.setAttribute("cx", 882 + dx - 1.4); agbSpec.setAttribute("cy", 710 + dy - 1.4);
+    });
+  }
+
+  // Ultra-fast in-place DOM attribute update (<1ms, zero DOM churn!)
+  function updateUI() {
+    if (S.rap27 < -0.5 && S.rap27Guard === 0) S.rap27Guard = 1;
+    const M = compute();
+    for (let i = 0; i < updaters.length; i++) updaters[i](M);
+
+    const tDc = document.getElementById("tDc");
+    tDc.textContent = `${M.dcL.toFixed(1)} / ${M.dcR.toFixed(1)} В`;
+    tDc.className = "tel-v" + (M.dcPwr ? (M.dcL < 27 || M.dcR < 27 ? " warn" : "") : " off");
+    const tAc = document.getElementById("tAc");
+    tAc.textContent = `${M.acL} / ${M.acR} В`;
+    tAc.className = "tel-v" + ((M.acL > 100 && M.acR > 100) ? "" : " off");
+    const t36 = document.getElementById("t36");
+    t36.textContent = `${M.u36L} / ${M.u36R} В` + (M.fromL ? " (Л→П)" : (M.fromR ? " (П→Л)" : ""));
+    t36.className = "tel-v" + ((M.u36L > 20 && M.u36R > 20) ? ((M.fromL || M.fromR) ? " warn" : "") : " off");
+    document.getElementById("tVolt").textContent = `${M.volt.toFixed(1)} В (${VOLT27_LABELS[S.voltSel]})`;
+    document.getElementById("tAux").textContent = `${Math.round(S.rheo*100)}% (${M.vsuV.toFixed(1)} В) / ${M.po750On ? "ПО-750А ВКЛ" : "ВИМК"}`;
+
+    document.getElementById("btnFailGen1").classList.toggle("active", S.failGen[0] === 1);
+    document.getElementById("btnFailVu1").classList.toggle("active", S.failVu[0] === 1);
+    document.getElementById("btnFail36L").classList.toggle("active", S.fail36L === 1);
+    document.getElementById("btnFail36R").classList.toggle("active", S.fail36R === 1);
+  }
+
+  window.addEventListener("pointermove", (e) => {
+    if (!dragRheo) return;
+    const pt = svgPoint(e);
+    const dx = pt.x - dragRheo.startX;
+    const dy = dragRheo.startY - pt.y;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      dragRheo.moved = true;
+      const delta = (dx + dy) / 140;
+      S.rheo = Math.max(0, Math.min(1, Math.round((dragRheo.startVal + delta) * 100) / 100));
+      updateUI();
+    }
+  });
+
+  function releaseAll() {
+    if (dragRheo) setTimeout(() => { dragRheo = null; }, 0);
+    if (S.lampTest || S.restL || S.restR) {
+      S.lampTest = false; S.restL = false; S.restR = false;
+      updateUI();
+    }
+  }
+  window.addEventListener("pointerup", releaseAll, true);
+  window.addEventListener("mouseup", releaseAll, true);
+  window.addEventListener("touchend", releaseAll, true);
+  window.addEventListener("touchcancel", releaseAll, true);
+  window.addEventListener("pointercancel", releaseAll, true);
+  window.addEventListener("blur", releaseAll);
+
+  function setActivePreset(id) {
+    ["btnCold","btnRap","btnApu","btnRun"].forEach(k => document.getElementById(k).classList.toggle("active", k === id));
+  }
+
+  document.getElementById("btnCold").addEventListener("click", () => {
+    setActivePreset("btnCold");
+    S.apuRun = false; S.engRun = [false,false,false,false];
+    S.akb = [0,0,0,0]; S.akbGuard = [0,0,0,0];
+    S.vu = [0,0,0,0]; S.gen = [0,0,0,0];
+    S.vsu27 = 0; S.vsuAc = 0; S.rap27 = 0; S.rapAc = 0; S.pt125 = 0;
+    S.failGen = [0,0,0,0]; S.failVu = [0,0,0,0]; S.fail36L = 0; S.fail36R = 0; S.bppLOnR = false; S.bppROnL = false;
+    updateUI();
+  });
+  document.getElementById("btnRap").addEventListener("click", () => {
+    setActivePreset("btnRap");
+    S.apuRun = false; S.engRun = [false,false,false,false];
+    S.akb = [1,1,1,1]; S.akbGuard = [0,0,0,0];
+    S.vu = [1,0,0,1]; S.vuGuard = [1,1,1,1]; S.gen = [0,0,0,0];
+    S.vsu27 = 0; S.vsuAc = 0; S.rap27 = 1; S.rap27Guard = 0; S.rapAc = 1; S.pt125 = 1;
+    S.failGen = [0,0,0,0]; S.failVu = [0,0,0,0]; S.fail36L = 0; S.fail36R = 0; S.bppLOnR = false; S.bppROnL = false;
+    updateUI();
+  });
+  document.getElementById("btnApu").addEventListener("click", () => {
+    setActivePreset("btnApu");
+    S.apuRun = true; S.engRun = [false,false,false,false];
+    S.akb = [1,1,1,1]; S.akbGuard = [1,1,1,1];
+    S.vu = [0,0,0,0]; S.gen = [0,0,0,0];
+    S.vsu27 = 1; S.vsuAc = 1; S.rap27 = 1; S.rap27Guard = 0; S.rapAc = 0; S.pt125 = 1;
+    S.voltSel = 1;
+    updateUI();
+  });
+  document.getElementById("btnRun").addEventListener("click", () => {
+    setActivePreset("btnRun");
+    S.apuRun = false; S.engRun = [true,true,true,true];
+    S.akb = [1,1,1,1]; S.akbGuard = [1,1,1,1];
+    S.vu = [1,1,1,1]; S.gen = [1,1,1,1];
+    S.vsu27 = 0; S.vsuAc = 0; S.rap27 = 1; S.rap27Guard = 0; S.rapAc = 0; S.pt125 = 1;
+    S.rascepSw = [0,0,0,0]; S.rascepGuard = [0,0,0,0];
+    S.failGen = [0,0,0,0]; S.failVu = [0,0,0,0]; S.fail36L = 0; S.fail36R = 0; S.bppLOnR = false; S.bppROnL = false;
+    updateUI();
+  });
+
+  document.getElementById("btnFailGen1").addEventListener("click", () => { S.failGen[0] = S.failGen[0] ? 0 : 1; updateUI(); });
+  document.getElementById("btnFailVu1").addEventListener("click", () => { S.failVu[0] = S.failVu[0] ? 0 : 1; updateUI(); });
+  document.getElementById("btnFail36L").addEventListener("click", () => { S.fail36L = S.fail36L ? 0 : 1; updateUI(); });
+  document.getElementById("btnFail36R").addEventListener("click", () => { S.fail36R = S.fail36R ? 0 : 1; updateUI(); });
+
+  initPanel();
+  updateUI();
+})();
+</script>
+</body>
+</html>
